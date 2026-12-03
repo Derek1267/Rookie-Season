@@ -806,3 +806,67 @@ table.cmptable td.edge { color: var(--ink); font-weight: 700; }
 }
 @media (max-width: 700px) { body[data-view="home"] header.top { position: sticky; transform: none; } }
 .mmore h3 { margin: 20px 0 10px; font-family: var(--display); text-transform: uppercase; }
+
+/* Player initials (v50) */
+.pav { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font: 800 .68rem/1 var(--display); letter-spacing: .02em; flex: 0 0 auto; margin-right: 7px; vertical-align: middle; }
+.pav.big { width: 52px; height: 52px; font-size: 1.15rem; margin-right: 0; }
+.star { display: flex; align-items: center; gap: 14px; }
+.star .lead { margin: 0; }
+.names li.wpav { display: inline-flex; align-items: center; }
+
+/* ---------- Touch screens (v50): no hover on a phone, so everything you can tap says so on its own. ---------- */
+@media (hover: none), (pointer: coarse) {
+  /* Links inside sentences: purple and underlined, so they never look like plain text. */
+  p a:not([class]), li a:not([class]), td a:not([class]), .muted a:not([class]), .tname { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  /* "See more" links: a clear arrow and room to tap. */
+  .more { display: inline-flex; align-items: center; min-height: 44px; border-bottom-width: 3px; }
+  /* Buttons, chips and pill links: at least 44px tall, the size phones recommend for a fingertip. */
+  .btn, .chip, .chipgo, .links a, .nav a, button.lgtoggle { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .chip, .links a { padding: 10px 16px; font-size: .95rem; }
+  .chip { border-width: 2px; }
+  .btn { text-decoration: none; }
+  .links a { border-width: 2px; }
+  .btn { padding: 12px 20px; }
+  /* Cards that open a page: a purple edge and an arrow in the corner. */
+  a.lcard, a.bteam, a.swatch, a.rvcard, a.tile, a.pcard, a.tcard, a.mtcard, a.ans, .ans.tall, a.rvteam { position: relative; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); padding-right: 30px; }
+  a.lcard::after, a.bteam::after, a.swatch::after, a.rvcard::after, a.tile::after, a.pcard::after, a.tcard::after, a.mtcard::after, a.ans::after, .ans.tall::after, a.rvteam::after { content: "›"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font: 800 1.5rem/1 var(--display); color: var(--accent); pointer-events: none; }
+  /* Sections that open and close: drawn as a button with a plus or minus. */
+  details > summary { min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; padding: 10px 14px; border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 12px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after { content: "+"; margin-left: auto; font: 800 1.3rem/1 var(--display); color: var(--accent); }
+  details[open] > summary::after { content: "−"; }
+  details.pos > summary { display: grid; }
+  details.pos > summary::after { grid-column: -1; grid-row: 1; }
+  /* Map and filter switches: a bigger switch. */
+  .lgtoggle .sw { width: 40px; height: 24px; }
+  .lgtoggle .sw::after { width: 20px; height: 20px; left: 18px; }
+  .lgtoggle[aria-pressed="false"] .sw::after { left: 2px; }
+  /* A quick press effect, so a tap visibly lands. */
+  a, button, summary, [data-act] { -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+  a:active, button:active, summary:active, [data-act]:active { transform: scale(.97); opacity: .85; transition: transform .06s, opacity .06s; }
+}
+
+/* ---------- Phone menu bar (v50): a floating bar at the bottom of the screen, like the iPhone home bar, so the menu is always in reach of a thumb. ---------- */
+.dock { display: none; }
+.nav a.mob-only { display: none; }
+@media (max-width: 700px) { .top .nav.open a.mob-only { display: inline-flex; } }
+@media (max-width: 700px) {
+  .dock { display: flex; position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 20px)); justify-content: space-between; gap: 2px; padding: 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+  .dock a, .dock button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 20px; background: none; color: var(--muted); text-decoration: none; font: 600 .7rem/1 var(--body); cursor: pointer; padding: 0; }
+  .dock svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dock [aria-current="page"], .dock button[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
+  .dock a:active, .dock button:active { transform: scale(.94); }
+  body { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  /* The old corner button goes; the menu opens as a card just above the bar. */
+  .menu-btn { display: none !important; }
+  .top .nav a[hidden] { display: none !important; }
+  .top .nav a[data-nav="home"], .top .nav a[data-nav="browse"], .top .nav a[data-nav="near"], .top .nav a[data-nav="players"] { display: none; }
+  .dock button.here { background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--ink); }
+  .top .nav.open { position: fixed; z-index: 69; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 20px)); margin: 0; padding: 10px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+}
+
+/* Classic game to watch (v50) */
+.classic { margin: 18px 0; padding: 16px 18px; border-radius: var(--r); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); display: flex; flex-direction: column; gap: 6px; }
+.classic .eyebrow { margin: 0; } .classic h4 { margin: 0; font-size: 1.1rem; } .classic p { margin: 0; }
+.classic .btn { margin-top: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; }
+.rules .more + .more { margin-left: 12px; } @media (max-width: 700px) { .rules .more + .more { margin-left: 0; } }

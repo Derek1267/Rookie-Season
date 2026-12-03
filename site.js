@@ -3881,7 +3881,11 @@ function rosterQuestions(sp, t) {
     if (intl) qs.push(mkQ(`Which country does ${poss.replace(/^the /, "")} ${intl.n} play for internationally?`, intl.c, [...new Set(ALLP.filter(p => p.sp === "soc" && p.c).map(p => p.c))]));
   }
   const town = c => String(c || "").split(/[,(]/)[0].trim();
-  if (town(t.city)) qs.push(mkQ(`Which city do ${the} call home?`, town(t.city), sp.teams.map(x => town(x.city)).concat(["Toronto", "Madrid", "Chicago", "Lisbon", "Melbourne"])));
+  /* Wrong answers come from this league, padded only with cities from leagues in the same country (fixed v50: no more Madrid in an NRL quiz). */
+  if (town(t.city)) { const own = new Set(sp.teams.map(x => town(x.city)).filter(Boolean)), pad = new Set();
+    const sfx = c => (String(c || "").includes(",") ? String(c).split(",").pop().trim() : ""), regions = new Set(sp.teams.map(x => sfx(x.city)).filter(Boolean));
+    Object.keys(SPORTS).forEach(k => { if (k === sp.id) return; SPORTS[k].teams.forEach(x => { if (regions.has(sfx(x.city)) && town(x.city)) pad.add(town(x.city)); }); });
+    qs.push(mkQ(`Which city do ${the} call home?`, town(t.city), [...own].concat(shuffle([...pad]).slice(0, 6)))); }
   if (typeof sp.metric === "function" && sp.teams.length >= 6) {
     const rank = sp.teams.slice().sort((a, b) => sp.metric(b) - sp.metric(a)).indexOf(t) + 1, ord = n => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
     qs.push(mkQ(`Where are ${the} in the table right now?`, ord(rank), [rank - 2, rank - 1, rank + 1, rank + 2, rank + 3].filter(n => n >= 1 && n <= sp.teams.length && n !== rank).map(ord), `${ord(rank)} of ${sp.teams.length}, from the latest numbers on this site.`));
@@ -3895,8 +3899,11 @@ function rosterQuestions(sp, t) {
   }
   const same = sp.teams.filter(x => x !== t && town(x.city) && town(x.city) === town(t.city));
   if (same.length) qs.push(mkQ(`Which of these teams shares a home city with ${the}?`, same[0].n, sp.teams.filter(x => x !== t && town(x.city) !== town(t.city)).map(x => x.n)));
-  const land = c => (String(c || "").split(",").pop() || "").trim();
-  if (new Set(sp.teams.map(x => land(x.city))).size >= 4 && land(t.city) && sp.teams.every(x => !/^[A-Z]{2}$/.test(land(x.city))) && !["nba","nfl","nhl","mlb","wnba","cfl","pwhl","mls","nwsl"].includes(sp.id)) qs.push(mkQ(`Which country are ${the} from?`, land(t.city), sp.teams.map(x => land(x.city))));
+  /* The country part of a home city. "Austin, Texas" is the United States, not "Texas" (fixed v50); anything not a known country is skipped. */
+  const CA_PROV = ["Ontario", "Quebec", "British Columbia", "Alberta", "Manitoba", "Saskatchewan", "Nova Scotia", "New Brunswick", "Newfoundland and Labrador", "Prince Edward Island"];
+  const land = c => { const l = (String(c || "").split(",").pop() || "").trim(); if (!l || !String(c).includes(",")) return null; if (CA_PROV.includes(l)) return "Canada"; if (typeof REGION_CODE !== "undefined" && REGION_CODE[l]) return "United States"; return typeof ISO !== "undefined" && ISO[l] ? l : null; };
+  const lands = sp.teams.map(x => land(x.city));
+  if (lands.every(Boolean) && new Set(lands).size >= 3 && !["nba","nfl","nhl","mlb","wnba","cfl","pwhl","mls","nwsl"].includes(sp.id)) qs.push(mkQ(`Which country are ${the} from?`, land(t.city), lands));
   if (t.rivals) {
     const named = sp.teams.filter(x => x !== t && t.rivals.includes(x.n));
     if (named.length) qs.push(mkQ(`Which of these is one of ${poss.replace(/^the /, "")} rivals?`, named[0].n, sp.teams.filter(x => x !== t && !t.rivals.includes(x.n)).map(x => x.n)));
@@ -4257,6 +4264,13 @@ function lumOf(hex) { const n = parseInt(String(hex).replace("#", ""), 16), ch =
 function badge(t, cls) {
   const ink = lumOf(t.c[0]) > 0.4 ? "#111111" : "#FFFFFF", ab = t.a.slice(0, 4);
   return `<svg class="badge${cls ? " " + cls : ""}" viewBox="0 0 48 54" aria-hidden="true" focusable="false"><path d="M5 5h38v25c0 10-8 16-19 20C13 46 5 40 5 30z" fill="${t.c[0]}" stroke="${t.c[1]}" stroke-width="4" stroke-linejoin="round"/><text x="24" y="${ab.length > 3 ? 29 : 30}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="${ab.length > 3 ? 12 : ab.length > 2 ? 15 : 18}" fill="${ink}">${esc(ab)}</text></svg>`;
+}
+
+/* Player initials in the team's colours (v50): where a photo would go, like the default avatars many apps use. Not a photo of the player. */
+function pavatar(name, t, cls) {
+  const w = String(name).replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(x => /^[A-Za-zÀ-ÿ]/.test(x)), ini = ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
+  const c = t && t.c ? t.c : ["#7C5CFF", "#FFFFFF"], ink = lumOf(c[0]) > 0.4 ? "#111111" : "#FFFFFF";
+  return `<span class="pav${cls ? " " + cls : ""}" style="background:${c[0]};color:${ink};box-shadow:inset 0 0 0 2px ${c[1]}" aria-hidden="true">${esc(ini)}</span>`;
 }
 
 /* ---------- City search ---------- */
@@ -5102,7 +5116,7 @@ Object.keys(LU_FIX).forEach(id => Object.keys(LU_FIX[id]).forEach(ab => { const 
   if (f.add) f.add.forEach(p => { if (!list.some(x => x.n === p.n)) list.push(Object.assign({}, p)); }); }));
 
 /* ---------- Logo: one ball in four quarters (basketball, football, hockey puck, baseball) ---------- */
-const LOGO_INNER = `<rect width="120" height="120" rx="26" fill="#1e1036"/><defs><clipPath id="rsc"><circle cx="60" cy="60" r="44"/></clipPath></defs><g clip-path="url(#rsc)"><rect x="16" y="16" width="44" height="44" fill="#7b3fe4"/><rect x="60" y="16" width="44" height="44" fill="#1e1036"/><rect x="16" y="60" width="44" height="44" fill="#1e1036"/><rect x="60" y="60" width="44" height="44" fill="#7b3fe4"/><path d="M27 21 C38 32 44 44 44 60 M16 41 C27 39 37 34 44 24" fill="none" stroke="#1e1036" stroke-width="3.6" stroke-linecap="round"/><path d="M70 50 L92 28" stroke="#7b3fe4" stroke-width="3.6" stroke-linecap="round"/><path d="M73 41 l7 7 M78 36 l7 7 M83 31 l7 7" stroke="#7b3fe4" stroke-width="3" stroke-linecap="round"/><ellipse cx="38" cy="88" rx="14" ry="5" fill="#7b3fe4"/><rect x="24" y="80" width="28" height="8" fill="#7b3fe4"/><ellipse cx="38" cy="80" rx="14" ry="5" fill="#7b3fe4" stroke="#1e1036" stroke-width="1.8"/><path d="M73 63 C68 76 70 90 80 102" fill="none" stroke="#1e1036" stroke-width="3" stroke-linecap="round"/><path d="M68 70 l7 2.5 M66.5 78 l7 1 M67 86 l7 -1 M69.5 94 l6.5 -2.5" stroke="#1e1036" stroke-width="2.5" stroke-linecap="round"/></g><path d="M60 16 V104 M16 60 H104" stroke="#7b3fe4" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#7b3fe4" stroke-width="3"/>`;
+const LOGO_INNER = `<rect width="120" height="120" rx="26" fill="#1e1036"/><defs><clipPath id="rsq"><circle cx="60" cy="60" r="44"/></clipPath></defs><g clip-path="url(#rsq)"><rect x="16" y="16" width="44" height="44" fill="#7b3fe4"/><rect x="60" y="16" width="44" height="44" fill="#1e1036"/><rect x="16" y="60" width="44" height="44" fill="#1e1036"/><rect x="60" y="60" width="44" height="44" fill="#7b3fe4"/><path d="M27 21 C38 32 44 44 44 57 M16 41 C27 39 37 34 44 24" fill="none" stroke="#f5b400" stroke-width="3.6" stroke-linecap="round"/><path d="M70 50 L92 28" stroke="#f5b400" stroke-width="3.6" stroke-linecap="round"/><path d="M73 41 l7 7 M78 36 l7 7 M83 31 l7 7" stroke="#f5b400" stroke-width="3" stroke-linecap="round"/><ellipse cx="38" cy="88" rx="14" ry="5" fill="#f5b400"/><rect x="24" y="80" width="28" height="8" fill="#f5b400"/><ellipse cx="38" cy="80" rx="14" ry="5" fill="#f5b400" stroke="#1e1036" stroke-width="1.8"/><path d="M73 63 C68 76 70 90 80 102" fill="none" stroke="#f5b400" stroke-width="3" stroke-linecap="round"/><path d="M68 70 l7 2.5 M66.5 78 l7 1 M67 86 l7 -1 M69.5 94 l6.5 -2.5" stroke="#f5b400" stroke-width="2.5" stroke-linecap="round"/></g><path d="M60 16 V104 M16 60 H104" stroke="#7b3fe4" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#7b3fe4" stroke-width="3"/>`;
 function logoSVG(cls, label) { return `<svg class="${cls}" viewBox="0 0 120 120" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true" focusable="false"'}>${LOGO_INNER.replace(/rsq/g, "rsq-" + cls)}</svg>`; }
 (function () {
   const m = document.querySelector(".brand-mark"); if (m) m.outerHTML = logoSVG("brand-logo");
@@ -7371,6 +7385,38 @@ function vHot() {
 /* Rookie Season: The basics, sport by sport. Each sport has its rules, its year, its awards and all-star events,
    and its own words. The dictionary underneath holds every term on the site, tagged by sport, and includes every award. */
 
+
+/* One classic game per sport for new fans to watch (v50), each from the league's or competition's own site. [title, why, link, what the link is] */
+const CLASSICS = {
+  bb: ["2016 NBA Finals, Game 7: Cavaliers v Warriors", "LeBron James's Cavaliers became the first team to come back from 3–1 down in the Finals, settled by a late Kyrie Irving three-pointer.", "https://www.nba.com/watch/video/game-7-lebron-delivers-a-title-to-cleveland-in-all-time-classic", "Full game on NBA.com"],
+  fb: ["Super Bowl LI: Patriots v Falcons (2017)", "The biggest comeback in Super Bowl history: the Patriots were down 28–3 and won in the first overtime the game had ever had.", "https://www.patriots.com/video/memorable-moments-the-greatest-comeback-of-all-time", "Highlights on Patriots.com"],
+  hk: ["2010 Olympic final: Canada v USA", "A gold medal on home ice in Vancouver, a US goal with 24 seconds left to force overtime, and Sidney Crosby's \"golden goal\".", "https://www.nbcsports.com/watch/olympics/usa-canada-at-vancouver-2010-the-greatest-olympic-final-of-all-time", "Video on NBC Sports"],
+  ba: ["2016 World Series, Game 7: Cubs v Indians", "The Cubs won their first title in 108 years, 8–7 in ten innings after a rain delay, in one of the best World Series games ever played.", "https://www.mlb.com/video/2016-ws-game-7-cubs-8-indians-7-c1211122083", "Full game on MLB.com"],
+  sc: ["2022 World Cup final: Argentina v France", "Six goals, a hat-trick from Kylian Mbappé, two goals from Lionel Messi and a penalty shoot-out: often called the greatest final ever.", "https://www.plus.fifa.com/en/content/b1398720-27aa-4f8f-b00e-abd3888add3c", "15-minute highlights on FIFA+"],
+  wbb: ["2024 WNBA Finals, Game 5: Liberty v Lynx", "A winner-take-all game that went to overtime, won 67–62 by the New York Liberty for their first title.", "https://www.nba.com/watch/video/reign-supreme-game-5", "Video on NBA.com"],
+  whk: ["2026 Olympic final: USA v Canada", "The two powers of women's hockey, a late US equaliser from Hilary Knight, and Megan Keller's overtime winner for a 2–1 gold.", "https://www.nhl.com/news/usa-canada-women-s-hockey-gold-medal-game-recap-february-19", "Recap and video on NHL.com"],
+  wsc: ["2023 Women's World Cup final: Spain v England", "A tight 1–0 final in Sydney, settled by Olga Carmona's first-half goal, that made Spain world champions for the first time.", "https://www.plus.fifa.com/en/content/spain-v-england-final-fifa-womens-world-cup-australia-and-new-zealand-2023-extended-highlights/7eb8da2d-cad9-46ec-8525-46590da1771b", "Highlights on FIFA+"],
+  cfl: ["97th Grey Cup (2009): Alouettes v Roughriders", "Montreal won 28–27 on the last play, after a Saskatchewan penalty for having too many players on the field gave them a second chance at the winning kick.", "https://www.cfl.ca/grey-cup-on-demand-list/", "Every Grey Cup, free on CFL.ca"],
+  rl: ["2015 NRL Grand Final: Cowboys v Broncos", "The first grand final decided in golden-point extra time: a try with one second left, then Johnathan Thurston's winning field goal for 17–16.", "https://www.nrl.com/watch/matches/telstra-premiership/2015/grand-final/full-match-replay-broncos-v-cowboys---grand-final-2015/", "Full match on NRL.com (free account)"],
+  cr: ["2019 Cricket World Cup final: England v New Zealand", "Both teams scored 241, then tied the Super Over too. England won on the number of boundaries hit: the closest final cricket has had.", "https://icc-cricket.com/news/highlights-of-the-world-cup-fantastic-final-caps-off-thrilling-tournament", "Story on ICC-Cricket.com"],
+  ar: ["2018 AFL Grand Final: West Coast v Collingwood", "West Coast came from behind and won by five points in front of 100,022 people at the MCG, with a late goal from Dom Sheed.", "https://www.afl.com.au/video/520065/best-finals-of-the-2000s-west-coast-v-collingwood-gf-2018", "9-minute video on AFL.com.au"],
+  nb: ["2023 Netball World Cup: England v Australia", "England beat Australia for the first time at a World Cup, by a single goal, in a group game in Cape Town.", "https://www.skysports.com/netball/video/30998/12932939/highlights-england-beat-australia-by-a-point-to-claim-first-ever-victory-over-diamonds-at-world-cup", "Highlights on Sky Sports"],
+  vb: ["Paris 2024 Olympic final: France v Poland", "Hosts France beat the world No. 1 in front of a packed, loud home crowd to win a second gold in a row.", "https://olympics.com/en/paris-2024/videos/paris-2024-men-volleyball-final-france-poland-highlights", "Highlights on Olympics.com"],
+  box: ["2022 NLL Finals, Game 3: Mammoth v Bandits", "The deciding game of the indoor lacrosse final in front of a sold-out Buffalo crowd, won 10–8 by the Colorado Mammoth.", "https://www.nll.com/news/colorado-mammoth-at-buffalo-bandits-game-3-nll-finals-highlights", "Highlights on NLL.com"],
+  lax: ["2025 PLL Championship: Atlas v Outlaws", "A one-goal final, 14–13, that gave the New York Atlas their first title.", "https://premierlacrosseleague.com/articles/top-takeaways-as-atlas-edge-outlaws-to-claim-first-pll-championship", "Story on PremierLacrosseLeague.com"],
+  golf: ["2025 TGL Finals, Match 2: Atlanta Drive v New York", "Atlanta came back to win the first TGL title 4–3, decided on the last holes inside the league's high-tech arena.", "https://www.pgatour.com/article/news/tgl/2025/03/25/atlanta-drive-gc-wins-inaugural-tgl-finals-match-2-over-new-york-golf-club-billy-horschel-justin-thomas-patrick-cantlay", "Story and highlights on PGATour.com"],
+  sb: ["Tokyo 2020 Olympic final: Japan v USA", "The two best softball countries, a 2–0 pitchers' duel, and a repeat of their 2008 final, won again by Japan's Yukiko Ueno.", "https://www.wbsc.org/en/news/japan-repeats-as-olympic-softball-champions-behind-yukiko-uenos-two-hit-gem", "Story on WBSC.org"],
+  hb: ["Paris 2024 Olympic final: Germany v Denmark", "Not close, but the best way to see top handball: Denmark set records for goals in an Olympic final in Mikkel Hansen's last game.", "https://olympics.com/en/paris-2024/videos/ger-v-den-men-s-gold-medal-match-handball-olympic-games-paris-2024", "Video on Olympics.com"],
+  gaa: ["2019 All-Ireland final: Dublin v Kerry", "A 1-16 to 1-16 draw at Croke Park, with 14-man Dublin missing a last-minute free to win it.", "https://www.skysports.com/more-sports/gaelic-football/news/30553/11799648/dublin-1-16-kerry-1-16-breathtaking-all-ireland-final-ends-all-square", "Highlights on Sky Sports"],
+  ul: ["The UFA's best games of 2025", "The league's own pick of seven games to watch, including playoff games that came down to the last throw.", "https://watchufa.com/node/7862", "List with highlights on WatchUFA.com"],
+  fhk: ["Paris 2024 Olympic final: Germany v Netherlands", "A 1–1 draw settled by a penalty shoot-out, giving the Netherlands their first men's gold since 2000.", "https://olympics.com/en/paris-2024/videos/ger-v-ned-men-s-gold-medal-match-hockey-olympic-games-paris-2024", "Video on Olympics.com"],
+  fl: ["2024 World Championship final: Sweden v Finland", "Finland came back from 4–0 down against the hosts in Malmö and won 5–4 in overtime.", "https://floorball.sport/2024/12/15/finland-win-gold-at-the-mens-wfc-2024", "Story on Floorball.sport"],
+  bd: ["Swedish bandy final: Villa Lidköping v Västerås", "A final settled in extra time by Christoffer Edlund, with a disputed goal that is still argued about.", "https://www.svt.se/sport/bandy/villa-lidkoping-vinner-herrarnas-sm-final-efter-rysare", "Video on SVT (in Swedish)"],
+  kb: ["PKL Season 12 final: Dabang Delhi v Puneri Paltan", "Delhi started fast and Puneri closed the gap with every raid, in a final the league calls a match for the ages.", "https://www.prokabaddi.com/videos/pro-kabaddi-final-highlights-dabang-delhi-kc-vs-puneri-paltan-october-31-pkl-season-12", "Highlights on ProKabaddi.com"],
+  rg: ["2023 Rugby World Cup final: New Zealand v South Africa", "The two most successful teams in rugby, a red card, and a 12–11 win that made South Africa champions for a record fourth time.", "https://www.rugbyworldcup.com/2023/video/889763/match-highlights-new-zealand-v-south-africa", "Highlights on RugbyWorldCup.com"]
+};
+const classicFor = (label, women) => { const l = String(label || ""), w = women || /^Women's/.test(l); if (/basketball/i.test(l) && w) return "wbb"; if (/hockey/i.test(l) && !/field/i.test(l) && w) return "whk"; if (/soccer/i.test(l) && w) return "wsc"; if (/^Canadian football/.test(l)) return "cfl"; if (/^Rugby league/.test(l)) return "rl"; if (/^Cricket/.test(l)) return "cr"; if (/^Aussie rules|^Australian football/.test(l)) return "ar"; if (/^Netball/.test(l)) return "nb"; if (/^Volleyball/.test(l)) return "vb"; if (/^Lacrosse \(NLL\)/.test(l)) return "box"; if (/^Lacrosse/.test(l)) return "lax"; if (/^Golf/.test(l)) return "golf"; if (/^Softball/.test(l)) return "sb"; if (/^Handball/.test(l)) return "hb"; if (/^Gaelic/.test(l)) return "gaa"; if (/^Ultimate/.test(l)) return "ul"; if (/^Field hockey/.test(l)) return "fhk"; if (/^Floorball/.test(l)) return "fl"; if (/^Bandy/.test(l)) return "bd"; if (/^Kabaddi/.test(l)) return "kb"; return /^Basketball/.test(l) ? "bb" : /^Football/.test(l) ? "fb" : /^Hockey/.test(l) ? "hk" : /^Baseball/.test(l) ? "ba" : /^Soccer/.test(l) ? "sc" : /^Rugby union|^Rugby \(/.test(l) ? "rg" : null; };
+const classicHTML = id => { const c = CLASSICS[id]; if (!c) return ""; return `<div class="classic"><p class="eyebrow">See it in action</p><h4>${esc(c[0])}</h4><p>${esc(c[1])}</p><a class="btn" href="${esc(c[2])}" target="_blank" rel="noopener">▶ ${esc(c[3])} ↗</a></div>`; };
 const B_SPORTS = [
   { id: "bb", name: "Basketball", icon: "nba", lg: "nba",
     rules: "Five players a side. Put the ball through the hoop for 2 points, or 3 from behind the three-point line. Free throws are worth 1. NBA games have four 12-minute quarters; WNBA and international games have four 10-minute quarters. Most points wins, and a tie goes to overtime.",
@@ -7889,6 +7935,7 @@ function vBasics() {
   <section class="panel" id="b-sport" data-sp="${SPELL_TAG[S.id] || "ca"}">
     <div class="sec-head"><h2>${sportIcon(S.icon)} ${esc(S.name)}</h2><span class="mtlinks" style="margin:0"><a class="more" href="#rules-${S.id}">Rules quiz →</a>${SPORTS[S.lg] ? `<a class="more" href="#${S.lg}">Find my team →</a>` : ""}</span></div>
     <h3>How it works</h3><p>${esc(S.rules)}</p>
+    ${classicHTML(S.id)}
     <h3>How a season works</h3>
     <ol class="timeline">${S.season.map(x => `<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`).join("")}</ol>
     <h3 id="awards">Awards and all-star events</h3>
@@ -8453,7 +8500,7 @@ const nbaLink = a => { const t = TEAM[a]; return t ? `<a class="more" href="${te
 /* The league line above a finder or team page: short name, full name when it differs, and whether it is a women's league. */
 const lgLine = sp => { const l = LEAGUES.find(x => x.id === sp.id) || {}; const full = l.full && fold(l.full) !== fold(sp.name) ? " (" + l.full + ")" : ""; return sp.name + full + (l.women ? " · Women's league" : ""); };
 const statusOf = id => { const l = LEAGUES.find(x => x.id === id); return inSeason(l, NOW_MONTH) ? "Playing now" : "Back in " + l.back; };
-const rulesBox = info => `<p class="rules"><b>${esc(info.sport)} in 30 seconds</b>${esc(info.rules)} <a class="more" href="#dictionary">Unfamiliar word? See the dictionary.</a></p>`;
+const rulesBox = info => { const ck = typeof classicFor === "function" ? classicFor(info.sport, (LEAGUES.find(x => x.id === info.id) || {}).women) : null, c = ck && CLASSICS[ck]; return `<p class="rules"><b>${esc(info.sport)} in 30 seconds</b>${esc(info.rules)} <a class="more" href="#dictionary">Unfamiliar word? See the dictionary.</a>${c ? ` <a class="more" href="${esc(c[2])}" target="_blank" rel="noopener">Watch a classic game: ${esc(c[0].split(":")[0])} ↗</a>` : ""}</p>`; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- Title page ---------- */
@@ -8796,11 +8843,11 @@ function vTeam(sp, t) {
     </section>`,
     hasWatch ? `<section class="panel">
       <h2>Who to watch</h2>
-      ${t.face[0] ? `<p class="lead"><b>${esc(t.face[0])}.</b> ${esc(t.face[1])}</p>` : ""}
-      ${t.also ? `<h3>Other names you will hear</h3><ul class="names">${t.also.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      ${t.face[0] ? `<div class="star">${pavatar(t.face[0], t, "big")}<p class="lead"><b>${esc(t.face[0])}.</b> ${esc(t.face[1])}</p></div>` : ""}
+      ${t.also ? `<h3>Other names you will hear</h3><ul class="names">${t.also.map(n => `<li class="wpav">${pavatar(n, t)}${esc(n)}</li>`).join("")}</ul>` : ""}
       ${intl.length ? `<h3>From around the world</h3><ul class="names">${intl.map(x => `<li>${flag(x.c)} ${esc(x.n)} <span class="muted">${esc(x.c)}</span></li>`).join("")}</ul>` : ""}
       ${t.legends.filter(Boolean).length ? `<h3>All-time greats</h3>
-      <ul class="names">${t.legends.filter(Boolean).map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      <ul class="names">${t.legends.filter(Boolean).map(n => `<li class="wpav">${pavatar(n, t)}${esc(n)}</li>`).join("")}</ul>` : ""}
       ${roster}
     </section>` : "",
     `<section class="panel">
@@ -9046,7 +9093,7 @@ function render(keepFocus, focusId) {
   app.innerHTML = stripThe(html.replace(NO_THE, "$1")).replace(/\b(Jr|Sr)\.\./g, "$1."); /* a name ending in "Jr." closes the sentence itself */
   SPELL_V = pageSpelling(r); applySpelling(app, SPELL_V);
   const navKey = r.v === "browse" ? "browse" : r.v === "near" ? "near" : r.v === "players" || r.v === "leagues" || r.v === "basics" ? r.v : r.v === "soccer" || r.v === "sports" || r.v === "minors" || r.v === "women" || r.v === "worldcups" || r.v === "games" || r.v === "other" || r.v === "archive" || r.v === "calendar" ? "leagues" : "home";
-  document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); { const dm = document.getElementById("dock-more"); if (dm) dm.classList.toggle("here", ["leagues", "basics", "my"].includes(navKey)); }
   /* Once a team is saved, the menu bar links to it; with several, to the list on the home page. */
   const navMy = document.getElementById("nav-my"), mts = typeof myTeams === "function" ? myTeams() : [];
   if (navMy) {
@@ -9147,7 +9194,7 @@ document.addEventListener("change", e => {
 window.addEventListener("hashchange", () => render(false));
 if (typeof matchMedia === "function") { const mq = matchMedia("(max-width: 700px)"), re = () => render(true); mq.addEventListener ? mq.addEventListener("change", re) : mq.addListener(re); }
 /* Mobile menu: the full section list behind one button. */
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#menu-btn"); const nav = document.querySelector(".top .nav"); if (b && nav) { const open = nav.classList.toggle("open"); b.setAttribute("aria-expanded", open); } else if (nav && e.target.closest && e.target.closest(".top .nav a")) { nav.classList.remove("open"); const mb = document.getElementById("menu-btn"); if (mb) mb.setAttribute("aria-expanded", "false"); } });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#menu-btn, #dock-more"); const nav = document.querySelector(".top .nav"); if (b && nav) { const open = nav.classList.toggle("open"); ["menu-btn", "dock-more"].forEach(id => { const x = document.getElementById(id); if (x) x.setAttribute("aria-expanded", open); }); } else if (nav && nav.classList.contains("open") && e.target.closest && (e.target.closest(".top .nav a") || e.target.closest(".dock a") || !e.target.closest(".top .nav"))) { nav.classList.remove("open"); ["menu-btn", "dock-more"].forEach(id => { const x = document.getElementById(id); if (x) x.setAttribute("aria-expanded", "false"); }); } });
 
 const src = document.getElementById("foot-src");
 const SITE_UPDATED = "20 November 2026";

@@ -870,3 +870,8 @@ table.cmptable td.edge { color: var(--ink); font-weight: 700; }
 .classic .eyebrow { margin: 0; } .classic h4 { margin: 0; font-size: 1.1rem; } .classic p { margin: 0; }
 .classic .btn { margin-top: 6px; background: var(--accent); color: var(--accent-ink); text-decoration: none; }
 .rules .more + .more { margin-left: 12px; } @media (max-width: 700px) { .rules .more + .more { margin-left: 0; } }
+
+/* v51: ESPN team logos and player headshots (linked, not stored) */
+img.badge.logo { object-fit: contain; background: #F4F2FA; border-radius: 9px; padding: 3px; box-sizing: border-box; }
+.pav { position: relative; overflow: hidden; }
+.pav img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; background: inherit; }

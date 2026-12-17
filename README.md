@@ -17,4 +17,4 @@
 
 The site is three static files (`index.html`, `site.js`, `styles.css`) and needs no build step to host. It is served with GitHub Pages from the `main` branch.
 
-Rookie Season is not affiliated with any league or team.
+Rookie Season is not affiliated with any league or team, or with ESPN. Team logos and player photos are loaded straight from ESPN's image servers and are not stored in this repository; they belong to their owners. Where ESPN has no picture, the site shows its own colour badge or the player's initials.
